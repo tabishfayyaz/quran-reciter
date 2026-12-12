@@ -105,7 +105,7 @@ function renderList() {
       activeRangeStart = Number(row.dataset.number);
       if (search.value) { search.value = ''; clearSearch.hidden = true; }
       updateRange();
-      changeMode('shuffle', true);
+      changeMode('sequential', true);
       chooseTrack(index);
     });
   });
