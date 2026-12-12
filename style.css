@@ -3,9 +3,20 @@
 /* Arabic Surah titles */
 .surah-name .arabic-name{font-size:15px;line-height:1.55;color:#607a6b;white-space:normal;text-align:left;unicode-bidi:isolate}
 .player-subtitle[lang="ar"]{font-size:20px;line-height:1.6;direction:rtl}
-.surah-row{appearance:none;width:100%;font:inherit;text-align:left;color:inherit;border:0;border-bottom:1px solid #edf0ed;background:#fff;cursor:pointer;touch-action:manipulation}
+.surah-row{display:flex;align-items:center;gap:8px;padding:11px 10px 11px 13px;min-height:66px;border-bottom:1px solid #edf0ed;background:#fff}
 .surah-row:hover{background:#f6f9f6}
 .surah-row.active:hover{background:#edf5ed}
+.range-start{height:38px;width:38px;border:1px solid #dfe9e0;border-radius:50%;background:#fff;color:#668176;display:grid;place-items:center;cursor:pointer;flex:none;touch-action:manipulation}
+.range-start svg{height:18px;width:18px}
+.surah-row{width:100%;min-width:0;gap:8px;padding:11px 10px 11px 13px}
+.surah-row{appearance:none;border:0;border-bottom:1px solid #edf0ed;border-radius:0;background:#fff;color:#193a33;font:inherit;text-align:left;box-shadow:none}
+.surah-row:last-child{border-bottom:0}
+.surah-name,.surah-name strong,.surah-name .arabic-name{text-align:left}
+.surah-name{flex:1 1 0;min-width:0}
+.row-play{flex:0 0 44px}
+.range-start{flex:0 0 38px}
+.active-range{display:flex;align-items:center;justify-content:center;gap:6px;margin:-10px 0 12px;color:#d9e9c2;font-size:12px;font-variant-numeric:tabular-nums}
+.active-range button{width:23px;height:23px;padding:0;border:0;border-radius:50%;background:#ffffff20;color:#fff;font-size:18px;line-height:1;cursor:pointer}
 .search-field input:focus-visible{outline:none;box-shadow:none}
 .seek-btn span{inset:0;width:14px;height:14px;margin:auto;display:grid;place-items:center;border-radius:50%;background:#0b302c;color:#fff;font-size:9px;line-height:1;z-index:1}
 .clear-search{width:32px;height:32px;flex:none;border:0;border-radius:50%;background:#edf1ed;color:#60746a;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}

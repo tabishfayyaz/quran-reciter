@@ -19,6 +19,7 @@ let mode = 'repeat'; // 'sequential' | 'shuffle' | 'repeat'
 let playRequestId = 0;
 let seeking = false;
 let fullListHeight = 0;
+let activeRangeStart = null;
 audio.loop = true;
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -68,9 +69,9 @@ function preserveSearchScroll(query, previousScrollY) {
 function renderList() {
   const previousScrollY = window.scrollY;
   const query = search.value.trim().toLowerCase();
-  const filtered = tracks.filter(track =>
+  const filtered = tracks.filter(track => inActiveRange(track) && (
     String(track.number).includes(query) || track.name.toLowerCase().includes(query) || track.arabic.includes(query)
-  );
+  ));
   if (!filtered.length) {
     list.innerHTML = `<p class="empty">${tracks.length ? 'No Surahs match your search.' : 'No recordings found. Add MP3 files to audio/ and regenerate audio-files.json.'}</p>`;
     preserveSearchScroll(query, previousScrollY);
@@ -79,17 +80,18 @@ function renderList() {
   list.innerHTML = filtered.map(track => {
     const active = currentTrack()?.number === track.number;
     const playing = active && !audio.paused;
-    return `<button type="button" class="surah-row${active ? ' active' : ''}" data-number="${track.number}" aria-label="${playing ? 'Pause' : 'Play'} ${escapeHtml(track.name)}" ${active ? 'aria-current="true"' : ''}>
+    return `<div class="surah-row${active ? ' active' : ''}" data-number="${track.number}">
       <span class="surah-index">${String(track.number).padStart(3, '0')}</span>
       <span class="surah-name"><strong>${escapeHtml(track.name)}</strong><span class="arabic-name" lang="ar" dir="rtl">${escapeHtml(track.arabic)}</span></span>
-      <span class="row-play" aria-hidden="true">
+      <button type="button" class="row-play" aria-label="${playing ? 'Pause' : 'Play'} ${escapeHtml(track.name)}" ${active ? 'aria-current="true"' : ''}>
         ${playing ? '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5a1 1 0 0 1 1.5-.86l10 7a1 1 0 0 1 0 1.72l-10 7A1 1 0 0 1 8 19z"/></svg>'}
-      </span>
-    </button>`;
+      </button>
+      <button type="button" class="range-start" aria-label="Start range at ${escapeHtml(track.name)}" title="Start range here"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v14M8 7h12l-4 5 4 5H8"/></svg></button>
+    </div>`;
   }).join('');
   list.querySelectorAll('.surah-row[data-number]').forEach(row => {
-    row.addEventListener('click', () => {
-      const index = tracks.findIndex(track => track.number === Number(row.dataset.number));
+    const index = tracks.findIndex(track => track.number === Number(row.dataset.number));
+    row.querySelector('.row-play').addEventListener('click', () => {
       if (search.value) {
         search.value = '';
         clearSearch.hidden = true;
@@ -99,8 +101,24 @@ function renderList() {
         if (audio.paused) void safelyPlay(); else audio.pause();
       } else chooseTrack(index);
     });
+    row.querySelector('.range-start').addEventListener('click', () => {
+      activeRangeStart = Number(row.dataset.number);
+      if (search.value) { search.value = ''; clearSearch.hidden = true; }
+      updateRange();
+      changeMode('shuffle', true);
+      chooseTrack(index);
+    });
   });
   preserveSearchScroll(query, previousScrollY);
+}
+
+function inActiveRange(track) { return activeRangeStart === null || track.number >= activeRangeStart; }
+function eligibleIndices() { return tracks.map((track, index) => inActiveRange(track) ? index : -1).filter(index => index >= 0); }
+function updateRange() {
+  const label = el('#active-range');
+  label.hidden = activeRangeStart === null;
+  el('#range-text').textContent = activeRangeStart === null ? '' : `Playback Range: ${String(activeRangeStart).padStart(3, '0')}–114`;
+  renderList();
 }
 
 function syncPlayer() {
@@ -110,6 +128,8 @@ function syncPlayer() {
   el('#now-subtitle').textContent = track ? track.arabic : 'Select a Surah from the list below';
   el('#now-subtitle').lang = track ? 'ar' : 'en';
   el('#now-subtitle').dir = track ? 'rtl' : 'ltr';
+  el('#active-range').hidden = activeRangeStart === null;
+  el('#range-text').textContent = activeRangeStart === null ? '' : `Playback Range: ${String(activeRangeStart).padStart(3, '0')}–114`;
   const enabled = Boolean(track);
   playButton.disabled = !enabled;
   el('#back').disabled = !enabled || !Number.isFinite(audio.duration);
@@ -191,16 +211,18 @@ function chooseTrack(index) {
 }
 
 function nextIndex() {
-  if (!tracks.length) return -1;
+  const eligible = eligibleIndices();
+  if (!eligible.length) return -1;
   if (mode === 'repeat') return currentIndex;
   if (mode === 'shuffle') {
-    if (currentIndex < 0) return Math.floor(Math.random() * tracks.length);
-    if (tracks.length === 1) return 0;
+    if (currentIndex < 0 || !eligible.includes(currentIndex)) return eligible[Math.floor(Math.random() * eligible.length)];
+    if (eligible.length === 1) return eligible[0];
     // Uniform selection excluding the currently playing Surah.
-    const r = Math.floor(Math.random() * (tracks.length - 1));
-    return r >= currentIndex ? r + 1 : r;
+    const alternatives = eligible.filter(index => index !== currentIndex);
+    return alternatives[Math.floor(Math.random() * alternatives.length)];
   }
-  return (currentIndex + 1) % tracks.length;
+  const position = eligible.indexOf(currentIndex);
+  return eligible[(position + 1) % eligible.length];
 }
 
 function nextTrack() {
@@ -209,14 +231,16 @@ function nextTrack() {
 }
 
 function previousTrack() {
-  if (!tracks.length) return;
+  const eligible = eligibleIndices();
+  if (!eligible.length) return;
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
   if (mode === 'shuffle') { nextTrack(); return; }
-  chooseTrack((currentIndex - 1 + tracks.length) % tracks.length);
+  const position = eligible.indexOf(currentIndex);
+  chooseTrack(eligible[(position - 1 + eligible.length) % eligible.length]);
 }
 
-function changeMode(newMode) {
-  mode = mode === newMode ? 'sequential' : newMode;
+function changeMode(newMode, force = false) {
+  mode = force ? newMode : mode === newMode ? 'sequential' : newMode;
   // Native repeat lets the same MP3 loop without a src change, even on the lock screen.
   audio.loop = mode === 'repeat';
   shuffleButton.setAttribute('aria-pressed', String(mode === 'shuffle'));
@@ -229,7 +253,7 @@ function changeMode(newMode) {
     repeat: 'Repeat on · Current Surah loops'
   }[mode];
   // Enabling shuffle starts with a random selection immediately.
-  if (mode === 'shuffle' && tracks.length) nextTrack();
+  if (!force && mode === 'shuffle' && tracks.length) nextTrack();
 }
 
 function seekRelative(seconds) {
@@ -291,6 +315,7 @@ el('#back').addEventListener('click', () => seekRelative(-5));
 el('#forward').addEventListener('click', () => seekRelative(5));
 shuffleButton.addEventListener('click', () => changeMode('shuffle'));
 repeatButton.addEventListener('click', () => changeMode('repeat'));
+el('#clear-range').addEventListener('click', () => { activeRangeStart = null; updateRange(); });
 seek.addEventListener('input', () => {
   seeking = true;
   updateSeekProgress();
