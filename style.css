@@ -3,6 +3,7 @@
 /* Arabic Surah titles */
 .surah-name .arabic-name{font-size:15px;line-height:1.55;color:#607a6b;white-space:normal;text-align:left;unicode-bidi:isolate}
 .player-subtitle[lang="ar"]{font-size:20px;line-height:1.6;direction:rtl}
+.reciter-name{margin:5px 0 0;color:#d3e3d7;font-size:12px;font-weight:550}
 .surah-row{display:flex;align-items:center;gap:8px;padding:11px 10px 11px 13px;min-height:66px;border-bottom:1px solid #edf0ed;background:#fff}
 .surah-row:hover{background:#f6f9f6}
 .surah-row.active:hover{background:#edf5ed}
